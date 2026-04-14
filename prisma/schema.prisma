@@ -1,0 +1,82 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String            @id  // Supabase auth UUID (no auto-generation)
+  email            String            @unique
+  name             String?
+  level            String            @default("OJLP-1")
+  createdAt        DateTime          @default(now())
+  lessonProgress   LessonProgress[]
+  chatMessages     ChatMessage[]
+  quizResults      QuizResult[]
+  speakingAttempts SpeakingAttempt[]
+  testStatus       TestStatus?
+}
+
+model LessonProgress {
+  id          String    @id @default(cuid())
+  userId      String
+  lessonId    String    // "L01" .. "L18"
+  completed   Boolean   @default(false)
+  completedAt DateTime?
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  role      String   // "user" | "assistant"
+  content   String   @db.Text
+  lessonId  String?  // optional lesson context
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model QuizResult {
+  id        String   @id @default(cuid())
+  userId    String
+  lessonId  String
+  score     Int      // 0-100
+  answers   Json     // [{question, selected, correct, explanation}]
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SpeakingAttempt {
+  id         String   @id @default(cuid())
+  userId     String
+  lessonId   String?
+  transcript String   @db.Text
+  feedback   String   @db.Text
+  audioUrl   String?  // Cloudflare R2 URL (optional)
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model TestStatus {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  writtenDone    Boolean  @default(false)
+  speakingDone   Boolean  @default(false)
+  certificateUrl String?
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SpeakingReservation {
+  id            String   @id @default(cuid())
+  userId        String
+  preferredDate DateTime
+  timeSlot      String
+  notes         String?
+  status        String   @default("pending") // pending | confirmed | completed
+  createdAt     DateTime @default(now())
+}
